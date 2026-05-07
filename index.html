@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#ff6b35">
+  <title>账单计算器</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f5f5f5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overscroll-behavior: none;
+    }
+
+    .header {
+      background: #ff6b35;
+      color: white;
+      padding: 18px 16px 14px;
+      text-align: center;
+      font-size: 22px;
+      font-weight: bold;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 12px rgba(255, 107, 53, 0.35);
+      user-select: none;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    .header-sub { font-size: 11px; font-weight: normal; opacity: 0.75; margin-top: 3px; }
+
+    .main { display: flex; flex: 1; overflow: hidden; }
+
+    .menu-area { flex: 1; padding: 12px; overflow-y: auto; max-height: calc(100vh - 140px); -webkit-overflow-scrolling: touch; }
+
+    .menu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+
+    .dish-item {
+      background: white;
+      border-radius: 16px;
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      transition: transform 0.15s, box-shadow 0.15s;
+      cursor: pointer;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .dish-item:active { transform: scale(0.95); box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+
+    .dish-icon { font-size: 68px; margin-bottom: 8px; line-height: 1; }
+
+    .dish-name {
+      font-size: 20px;
+      color: #333;
+      margin-bottom: 6px;
+      text-align: center;
+      line-height: 1.2;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .dish-price { font-size: 24px; color: #ff6b35; font-weight: bold; margin-bottom: 12px; }
+
+    .dish-controls { display: flex; align-items: center; gap: 16px; }
+
+    .btn-ctrl {
+      width: 60px; height: 60px;
+      border-radius: 50%; border: none;
+      font-size: 30px; font-weight: bold;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.12s;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .btn-minus { background: #f0f0f0; color: #555; }
+    .btn-minus:active { background: #ddd; transform: scale(0.92); }
+
+    .btn-plus { background: #ff6b35; color: white; }
+    .btn-plus:active { background: #e55a25; transform: scale(0.92); }
+
+    .dish-count { min-width: 44px; text-align: center; font-size: 30px; font-weight: bold; color: #333; }
+    .dish-count.zero { color: #ccc; }
+
+    .bill-area {
+      width: 220px;
+      background: white;
+      border-left: 1px solid #eee;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .bill-title { padding: 14px 12px; font-size: 15px; font-weight: bold; color: #333; border-bottom: 1px solid #eee; text-align: center; }
+
+    .bill-list { flex: 1; overflow-y: auto; padding: 10px; -webkit-overflow-scrolling: touch; }
+
+    .bill-item { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; font-size: 14px; border-bottom: 1px dashed #f2f2f2; }
+
+    .bill-item-name { color: #555; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .bill-item-right { color: #222; font-weight: 600; }
+
+    .bill-empty { text-align: center; color: #ccc; font-size: 14px; padding: 40px 0; }
+
+    .bill-total { padding: 14px 12px; border-top: 2px solid #ff6b35; background: #fffaf8; }
+
+    .bill-total-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+
+    .bill-total-label { font-size: 15px; color: #666; }
+
+    .bill-total-num { font-size: 26px; font-weight: bold; color: #ff6b35; }
+
+    .bill-total-count { font-size: 12px; color: #999; text-align: right; margin-bottom: 10px; }
+
+    .btn-checkout {
+      width: 100%; padding: 14px;
+      background: #ff6b35; color: white;
+      border: none; border-radius: 10px;
+      font-size: 17px; font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .btn-checkout:active { background: #e55a25; }
+    .btn-checkout:disabled { background: #ccc; cursor: not-allowed; }
+
+    .btn-clear {
+      width: 100%; padding: 9px;
+      background: white; color: #999;
+      border: 1px solid #ddd; border-radius: 8px;
+      font-size: 13px; cursor: pointer; margin-top: 8px;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .btn-clear:active { background: #f5f5f5; }
+
+    .modal-overlay {
+      display: none;
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.55); z-index: 1000;
+      justify-content: center; align-items: center;
+    }
+    .modal-overlay.show { display: flex; }
+
+    .modal {
+      background: white; border-radius: 20px;
+      padding: 36px 30px; text-align: center; min-width: 300px;
+      animation: popIn 0.3s ease;
+    }
+    @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    .modal-icon { font-size: 68px; margin-bottom: 18px; }
+    .modal-title { font-size: 22px; font-weight: bold; color: #333; margin-bottom: 10px; }
+    .modal-amount { font-size: 42px; font-weight: bold; color: #ff6b35; margin: 18px 0; }
+    .modal-desc { font-size: 14px; color: #999; margin-bottom: 24px; }
+    .modal-btn {
+      width: 100%; padding: 16px;
+      background: #ff6b35; color: white;
+      border: none; border-radius: 10px;
+      font-size: 17px; font-weight: bold; cursor: pointer;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .modal-btn:active { background: #e55a25; }
+
+    #adminPage { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #f5f5f5; z-index: 2000; flex-direction: column; }
+    #adminPage.show { display: flex; }
+
+    .admin-header { background: #333; color: white; padding: 18px 16px; display: flex; align-items: center; justify-content: space-between; font-size: 17px; font-weight: bold; }
+
+    .admin-header-btn { background: none; border: 1px solid rgba(255,255,255,0.35); color: white; padding: 7px 16px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+    .admin-header-btn.save { background: #ff6b35; border-color: #ff6b35; }
+
+    .admin-content { flex: 1; overflow-y: auto; padding: 16px; -webkit-overflow-scrolling: touch; }
+
+    .admin-section-title { font-size: 12px; color: #999; margin-bottom: 12px; padding-left: 4px; }
+
+    .admin-item { background: white; border-radius: 12px; padding: 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 14px; }
+
+    .admin-item-icon { font-size: 30px; }
+
+    .admin-item-info { flex: 1; }
+    .admin-item-name { font-size: 16px; color: #333; font-weight: 500; margin-bottom: 8px; }
+
+    .admin-item-price-wrap { display: flex; align-items: center; gap: 8px; }
+
+    .admin-item-price-input {
+      width: 90px; padding: 7px 10px;
+      border: 1px solid #ddd; border-radius: 8px;
+      font-size: 16px; text-align: center; color: #333;
+    }
+    .admin-item-price-input:focus { outline: none; border-color: #ff6b35; }
+    .admin-item-price-unit { font-size: 13px; color: #999; }
+
+    .admin-tip {
+      background: #fffbe6; border: 1px solid #ffe58f;
+      border-radius: 10px; padding: 14px;
+      font-size: 13px; color: #ad6800; margin-top: 18px; line-height: 1.6;
+    }
+
+    .toast {
+      position: fixed; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.75); color: white;
+      padding: 16px 32px; border-radius: 12px;
+      font-size: 16px; z-index: 3000;
+      display: none; animation: fadeIn 0.2s ease;
+      max-width: 80vw;
+    }
+    .toast.show { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translate(-50%, -50%) scale(0.9); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+
+    .install-banner {
+      display: none;
+      background: #fff3e0;
+      border: 1px solid #ffb74d;
+      color: #e65100;
+      padding: 10px 16px;
+      font-size: 13px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .install-banner.show { display: block; }
+
+    @media (max-width: 600px) {
+      .main { flex-direction: column; }
+      .bill-area { width: 100%; border-left: none; border-top: 1px solid #eee; max-height: 220px; }
+      .menu-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="install-banner" id="installBanner" onclick="installPWA()">
+    📱 点击安装到桌面 — 账单计算器
+  </div>
+
+  <div class="header" id="mainHeader" onclick="onHeaderTap()">
+    🍽️ 账单计算器
+    <div class="header-sub">连续点击标题栏3次进入后台管理</div>
+  </div>
+
+  <div class="main">
+    <div class="menu-area">
+      <div class="menu-grid" id="menuGrid"></div>
+    </div>
+    <div class="bill-area">
+      <div class="bill-title">📋 当前账单</div>
+      <div class="bill-list" id="billList">
+        <div class="bill-empty">尚未选择菜品</div>
+      </div>
+      <div class="bill-total">
+        <div class="bill-total-row">
+          <span class="bill-total-label">合计</span>
+          <span class="bill-total-num" id="totalAmount">¥0</span>
+        </div>
+        <div class="bill-total-count" id="totalCount">共 0 件</div>
+        <button class="btn-checkout" id="btnCheckout" disabled onclick="showCheckout()">结 账</button>
+        <button class="btn-clear" onclick="clearAll()">清空账单</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-icon">✅</div>
+      <div class="modal-title">结账完成</div>
+      <div class="modal-amount" id="modalAmount">¥0</div>
+      <div class="modal-desc" id="modalDesc">感谢光临</div>
+      <button class="modal-btn" onclick="closeModal()">确定</button>
+    </div>
+  </div>
+
+  <div id="adminPage">
+    <div class="admin-header">
+      <span>⚙️ 后台管理</span>
+      <div style="display:flex;gap:10px">
+        <button class="admin-header-btn" onclick="resetPrices()">恢复默认</button>
+        <button class="admin-header-btn save" onclick="savePrices()">保存</button>
+      </div>
+    </div>
+    <div class="admin-content">
+      <div class="admin-section-title">点击价格即可修改</div>
+      <div id="adminList"></div>
+      <div class="admin-tip">💡 修改后点击「保存」生效。重启APP会保留修改后的价格。</div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const DEFAULT_DISHES = [
+      { id: 1,  name: "胡辣汤",    price: 6,    emoji: "🍲" },
+      { id: 2,  name: "素胡辣汤",  price: 3,    emoji: "🥣" },
+      { id: 3,  name: "水煎包",    price: 6,    emoji: "🥟" },
+      { id: 4,  name: "鸡蛋煎饼",  price: 5,    emoji: "🥞" },
+      { id: 5,  name: "五谷豆浆",  price: 3,    emoji: "🥛" },
+      { id: 6,  name: "小米粥",    price: 2,    emoji: "🍚" },
+      { id: 7,  name: "葱油饼",    price: 3,    emoji: "🫓" },
+      { id: 8,  name: "豆腐脑",    price: 3,    emoji: "🧈" },
+      { id: 9,  name: "鸡蛋",      price: 1.5,  emoji: "🥚" },
+    ];
+
+    function loadDishes() {
+      try {
+        const saved = localStorage.getItem('dishes_data');
+        if (saved) return JSON.parse(saved);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_DISHES));
+    }
+
+    function saveDishes(data) { localStorage.setItem('dishes_data', JSON.stringify(data)); }
+
+    let dishes = loadDishes();
+    const cart = {};
+    let tapCount = 0, tapTimer = null;
+    let deferredPrompt = null;
+
+    function init() {
+      renderMenu();
+      registerSW();
+      listenInstallPrompt();
+    }
+
+    /* ── render ── */
+    function renderMenu() {
+      const grid = document.getElementById('menuGrid');
+      grid.innerHTML = '';
+      dishes.forEach(d => {
+        const count = cart[d.id] || 0;
+        const item = document.createElement('div');
+        item.className = 'dish-item';
+        item.innerHTML = `
+          <div class="dish-icon">${d.emoji}</div>
+          <div class="dish-name">${d.name}</div>
+          <div class="dish-price">¥${d.price}</div>
+          <div class="dish-controls">
+            <button class="btn-ctrl btn-minus" onclick="event.stopPropagation(); change(${d.id},-1)">−</button>
+            <span class="dish-count${count===0?' zero':''}" id="count-${d.id}">${count||0}</span>
+            <button class="btn-ctrl btn-plus"  onclick="event.stopPropagation(); change(${d.id},1)">+</button>
+          </div>`;
+        item.onclick = () => change(d.id, 1);
+        grid.appendChild(item);
+      });
+    }
+
+    function change(id, delta) {
+      cart[id] = Math.max(0, (cart[id]||0) + delta);
+      const el = document.getElementById('count-' + id);
+      if (el) {
+        el.textContent = cart[id]||0;
+        el.className = 'dish-count' + (cart[id] ? '' : ' zero');
+      }
+      updateBill();
+    }
+
+    function updateBill() {
+      const list = document.getElementById('billList');
+      const entries = Object.entries(cart).filter(([,n]) => n > 0);
+      if (!entries.length) {
+        list.innerHTML = '<div class="bill-empty">尚未选择菜品</div>';
+      } else {
+        list.innerHTML = entries.map(([id, n]) => {
+          const d = dishes.find(x => x.id == id);
+          return `<div class="bill-item">
+            <span class="bill-item-name">${d.emoji} ${d.name}</span>
+            <span class="bill-item-right">×${n} &nbsp; ¥${(d.price*n).toFixed(1)}</span>
+          </div>`;
+        }).join('');
+      }
+      const total = entries.reduce((s,[id,n]) => s + dishes.find(x=>x.id==id).price * n, 0);
+      const count = entries.reduce((s,[,n]) => s+n, 0);
+      document.getElementById('totalAmount').textContent = '¥' + total.toFixed(1);
+      document.getElementById('totalCount').textContent = '共 ' + count + ' 件';
+      document.getElementById('btnCheckout').disabled = total === 0;
+    }
+
+    function clearAll() {
+      Object.keys(cart).forEach(k => delete cart[k]);
+      document.querySelectorAll('.dish-count').forEach(el => {
+        el.textContent = '0'; el.className = 'dish-count zero';
+      });
+      updateBill();
+    }
+
+    function showCheckout() {
+      const entries = Object.entries(cart).filter(([,n]) => n > 0);
+      if (!entries.length) return;
+      const total = entries.reduce((s,[id,n]) => s + dishes.find(x=>x.id==id).price * n, 0);
+      document.getElementById('modalAmount').textContent = '¥' + total.toFixed(1);
+      const count = entries.reduce((s,[,n]) => s+n, 0);
+      document.getElementById('modalDesc').textContent = `共 ${count} 件菜品`;
+      document.getElementById('modalOverlay').classList.add('show');
+    }
+
+    function closeModal(e) {
+      if (e && e.target !== e.currentTarget) return;
+      document.getElementById('modalOverlay').classList.remove('show');
+    }
+
+    /* ── admin ── */
+    function onHeaderTap() {
+      tapCount++;
+      clearTimeout(tapTimer);
+      tapTimer = setTimeout(() => tapCount = 0, 800);
+      if (tapCount >= 3) {
+        tapCount = 0;
+        showAdmin();
+      }
+    }
+
+    function showAdmin() {
+      const page = document.getElementById('adminPage');
+      page.classList.add('show');
+      const list = document.getElementById('adminList');
+      list.innerHTML = dishes.map(d => `
+        <div class="admin-item">
+          <div class="admin-item-icon">${d.emoji}</div>
+          <div class="admin-item-info">
+            <div class="admin-item-name">${d.name}</div>
+            <div class="admin-item-price-wrap">
+              <input class="admin-item-price-input" id="price-${d.id}" type="number" value="${d.price}" min="0" step="0.5">
+              <span class="admin-item-price-unit">元 / 份</span>
+            </div>
+          </div>
+        </div>`).join('');
+    }
+
+    function savePrices() {
+      dishes.forEach(d => {
+        const input = document.getElementById('price-' + d.id);
+        if (input) d.price = parseFloat(input.value) || 0;
+      });
+      saveDishes(dishes);
+      renderMenu();
+      updateBill();
+      document.getElementById('adminPage').classList.remove('show');
+      toast('✅ 价格已保存');
+    }
+
+    function resetPrices() {
+      if (!confirm('恢复所有价格为默认？')) return;
+      dishes = JSON.parse(JSON.stringify(DEFAULT_DISHES));
+      saveDishes(dishes);
+      showAdmin();
+      toast('✅ 已恢复默认价格');
+    }
+
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 1800);
+    }
+
+    /* ── PWA install ── */
+    function listenInstallPrompt() {
+      window.addEventListener('beforeinstallprompt', e => {
+        e.preventDefault();
+        deferredPrompt = e;
+        document.getElementById('installBanner').classList.add('show');
+      });
+    }
+
+    function installPWA() {
+      if (!deferredPrompt) { toast('请用 Chrome 打开后重试'); return; }
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(r => {
+        if (r.outcome === 'accepted') document.getElementById('installBanner').classList.remove('show');
+        deferredPrompt = null;
+      });
+    }
+
+    /* ── service worker ── */
+    function registerSW() {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
